@@ -16,6 +16,7 @@ import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.mockito.kotlin.times
 
 class DocumentoRepositoryTest {
 
@@ -122,4 +123,27 @@ class DocumentoRepositoryTest {
         assertEquals(5, resultado[0].id)
         assertEquals(EstadoDocumento.VALIDADO, resultado[0].estado)
     }
+    @Test
+    fun sincronizarDesdeApi_soportaGranVolumenDeDocumentos() = runTest {
+        val listaMasivaDto = List(500) { i ->
+            DocumentoDto(
+                id = (i + 1).toString(),
+                titulo = "Certificado Médico #${i + 1}",
+                categoria = "Licencia Médica",
+                sucursal = "CESFAM Quilpué",
+                fecha = "16/12/2026",
+                estado = if (i % 2 == 0) "Pendiente de Revisión" else "Validado",
+                rutFuncionario = "12.345.678-5",
+                observaciones = "Registro de carga masiva $i"
+            )
+        }
+
+        whenever(apiMock.obtenerDocumentos()).thenReturn(listaMasivaDto)
+
+        val resultado = repository.sincronizarDesdeApi()
+
+        assertEquals(500, resultado.size)
+        verify(daoMock, times(500)).insertar(any())
+    }
+
 }
