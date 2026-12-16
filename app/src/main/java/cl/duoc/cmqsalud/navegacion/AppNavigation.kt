@@ -21,6 +21,7 @@ import kotlinx.serialization.Serializable
 fun CMQSaludApp(viewModel: DocumentoViewModel = viewModel()) {
     val navController = rememberNavController()
     val documentos by viewModel.documentos.collectAsStateWithLifecycle()
+    val estadoRed by viewModel.estadoRed.collectAsStateWithLifecycle()
 
     var usuarioSesion by remember { mutableStateOf("18.452.123-K") }
     var centroSesion by remember { mutableStateOf("CESFAM Quilpué") }
@@ -46,6 +47,8 @@ fun CMQSaludApp(viewModel: DocumentoViewModel = viewModel()) {
                 centroActivo = centroSesion,
                 perfilActivo = perfilSesion,
                 documentos = documentos,
+                estadoRed = estadoRed,
+                onReintentarSync = { viewModel.sincronizarDocumentosApi() },
                 onNuevoDocumento = {
                     viewModel.limpiarFormulario()
                     viewModel.onCentroChange(centroSesion)

@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -30,7 +32,11 @@ data class RegistroUiState(
     val errorTitulo: String? = null,
     val errorFoto: String? = null
 )
-
+sealed interface EstadoRedUi {
+    data object Cargando : EstadoRedUi
+    data class Exito(val totalSincronizados: Int) : EstadoRedUi
+    data class Error(val mensaje: String) : EstadoRedUi
+}
 class DocumentoViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = DocumentoRepository(
         AppDatabase.getDatabase(application).documentoDao()
@@ -171,6 +177,27 @@ class DocumentoViewModel(application: Application) : AndroidViewModel(applicatio
     fun eliminarDocumento(documento: DocumentoFuncionario) {
         viewModelScope.launch {
             repository.eliminarDocumento(documento)
+        }
+    }
+
+    private val _estadoRed = MutableStateFlow<EstadoRedUi>(EstadoRedUi.Cargando)
+    val estadoRed: StateFlow<EstadoRedUi> = _estadoRed.asStateFlow()
+
+    init {
+        sincronizarDocumentosApi()
+    }
+
+    fun sincronizarDocumentosApi() {
+        viewModelScope.launch {
+            _estadoRed.value = EstadoRedUi.Cargando
+            try {
+                val lista = repository.sincronizarDesdeApi()
+                _estadoRed.value = EstadoRedUi.Exito(lista.size)
+            } catch (e: Exception) {
+                _estadoRed.value = EstadoRedUi.Error(
+                    "Sin conexión con el servidor. Mostrando respaldo local."
+                )
+            }
         }
     }
 }

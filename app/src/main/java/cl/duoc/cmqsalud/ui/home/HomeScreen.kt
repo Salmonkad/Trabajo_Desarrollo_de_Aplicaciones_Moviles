@@ -26,6 +26,7 @@ import cl.duoc.cmqsalud.model.PerfilUsuario
 import cl.duoc.cmqsalud.ui.componentes.DarkNavyColor
 import cl.duoc.cmqsalud.ui.componentes.TarjetaExpediente
 import cl.duoc.cmqsalud.ui.componentes.TealColor
+import cl.duoc.cmqsalud.viewmodel.EstadoRedUi
 
 @Composable
 fun HomeScreen(
@@ -33,13 +34,19 @@ fun HomeScreen(
     centroActivo: String,
     perfilActivo: PerfilUsuario,
     documentos: List<DocumentoFuncionario>,
+    estadoRed: EstadoRedUi = EstadoRedUi.Exito(0),
+    onReintentarSync: () -> Unit = {},
     onNuevoDocumento: () -> Unit,
     onEditarDocumento: (DocumentoFuncionario) -> Unit,
     onEliminarDocumento: (DocumentoFuncionario) -> Unit,
     onAprobarDocumento: (DocumentoFuncionario) -> Unit,
     onRechazarDocumento: (DocumentoFuncionario, String) -> Unit,
     onCerrarSesion: () -> Unit
-) {
+){
+    LaunchedEffect(Unit) {
+        onReintentarSync()
+    }
+
     var filtro by remember { mutableStateOf("") }
     var pestanaSeleccionada by remember { mutableIntStateOf(0) }
 
@@ -54,7 +61,9 @@ fun HomeScreen(
 
     val documentosFiltrados = remember(filtro, documentos, perfilActivo, usuarioActivo, centroActivo) {
         val porPerfil = when (perfilActivo) {
-            PerfilUsuario.FUNCIONARIO -> documentos.filter { it.autor == usuarioActivo }
+            PerfilUsuario.FUNCIONARIO -> documentos.filter {
+                it.autor.replace(".", "").equals(usuarioActivo.replace(".", ""), ignoreCase = true)
+            }
             PerfilUsuario.JEFATURA -> documentos.filter {
                 it.centroSalud == centroActivo && it.categoria != CategoriaDocumento.ANTECEDENTES
             }
@@ -356,6 +365,67 @@ fun HomeScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
+                    when (val red = estadoRed) {
+                        is EstadoRedUi.Cargando -> {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 8.dp)
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = TealColor
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Sincronizando expedientes con servidor...",
+                                    fontSize = 12.sp,
+                                    color = Color.Gray
+                                )
+                            }
+                        }
+                        is EstadoRedUi.Error -> {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(Color(0xFFFFEBEE), RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = red.mensaje,
+                                    fontSize = 11.sp,
+                                    color = Color(0xFFC62828),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(
+                                    onClick = onReintentarSync,
+                                    contentPadding = PaddingValues(horizontal = 8.dp)
+                                ) {
+                                    Text(
+                                        text = "Reintentar",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TealColor
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
+                        is EstadoRedUi.Exito -> {
+                            if (red.totalSincronizados > 0) {
+                                Text(
+                                    text = "API conectada • ${red.totalSincronizados} expedientes sincronizados",
+                                    fontSize = 11.sp,
+                                    color = TealColor,
+                                    modifier = Modifier.padding(bottom = 6.dp)
+                                )
+                            }
+                        }
+                    }
                     OutlinedTextField(
                         value = filtro,
                         onValueChange = { filtro = it },
