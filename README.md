@@ -1,79 +1,88 @@
-CMQ Salud — Gestión Documentos
+# CMQ Salud — Gestión Documental Móvil
 
-Aplicación móvil nativa para la gestión, trazabilidad y digitalización de documentos laborales y clínicos
+Aplicación móvil nativa para Android desarrollada en Kotlin y Jetpack Compose para la gestión, trazabilidad, validación y digitalización de documentos laborales y clínicos en centros de salud comunal (CESFAM y SAPU).
 
 ---
 
-Descripción del Proyecto
+## 📋 Descripción del Proyecto
 
-El sistema centraliza la recepción, registro y validación de documentos de distintos establecimientos de salud comunal (CESFAM y SAPU)
-Resuelve la problemática de dispersión de información y documentos mediante una base de datos local persistente y digitalización.
+El sistema centraliza la recepción, registro, sincronización y validación de expedientes documentales de funcionarios en distintos establecimientos de salud. Resuelve la dispersión de trámites administrativos mediante una arquitectura híbrida **Offline-First** que combina persistencia local en **Room (SQLite)** con sincronización en la nube vía **API REST (Retrofit + MockAPI.io)**, además de segmentación de vistas y permisos por perfil de usuario.
 
 ---
 
 ## 🚀 Características Principales
 
-Autenticación Institucional Segura:
-  * Control de acceso por RUT con validación (dígito verificador).
-  * Selector dinámico del centro de salud.
-  * Cuadro informativo de asistencia para restablecimiento de credenciales.
+* **Autenticación Institucional y Control por Roles:**
+  * Inicio de sesión con validación de RUT chileno (módulo 11) y selector dinámico de centro de salud (ej. *CESFAM Quilpué*).
+  * Segmentación de visibilidad y permisos según perfil:
+    * **Funcionario:** Crea expedientes nuevos, visualiza exclusivamente sus propios registros y consulta motivos de rechazo.
+    * **Jefatura / Administrativo:** Supervisa expedientes de su sucursal activa (excluyendo por privacidad la categoría confidencial *Antecedentes*) y gestiona aprobaciones/rechazos.
+    * **Recursos Humanos / Administrador:** Acceso transversal a todos los centros y categorías, con facultades completas de aprobación, rechazo y depuración.
 
-* Gestión Documental (CRUD con Room / SQLite):
-  * Creación: Registro de expedientes con título, categoría clínica/administrativa, fecha automática y observaciones.
-  * Edición: Modificación de expedientes existentes pasando su estado automáticamente a *En Revisión*.
-  * Eliminación segura: Diálogo de confirmación previa para evitar pérdida accidental de datos.
+* **Gestión Documental Híbrida (Room + API REST):**
+  * **Sincronización Automática:** Actualización automática de estados desde la nube al ingresar a la bandeja principal (`LaunchedEffect(Unit)`), con soporte de modo offline mediante caché SQLite y manejo de conflictos (`OnConflictStrategy.REPLACE`).
+  * **Creación (`POST` / Insert):** Registro de expedientes con título, categoría clínica/administrativa, fecha y observaciones.
+  * **Flujo de Validación (`PUT` / Update):** Cambio de estado administrativo (*Pendiente de Revisión* ➔ *Validado* / *Rechazado*) con diálogo interactivo y motivo obligatorio ($\ge 4$ caracteres) al rechazar.
+  * **Eliminación Segura (`DELETE` / Delete):** Confirmación previa antes de eliminar registros en nube y base local.
 
-* Digitalización:
-  * Cámara Nativa: Captura de fotografías mediante `TakePicture` solicitando permisos en tiempo de ejecución.
-  * Carga de Archivos: Selección de imágenes locales desde la galería del dispositivo mediante `GetContent()`.
+* **Digitalización y Evidencia:**
+  * **Cámara Nativa:** Captura de fotografías de respaldo mediante `TakePicture` y `FileProvider` con gestión de permisos en tiempo real.
+  * **Galería:** Adjunto de imágenes locales desde el dispositivo mediante `GetContent()`.
 
-* Interacción y Usabilidad Clínica:
-  * Ciclo de Estados: Cambio rápido del estado administrativo (*Pendiente* ➔ *En Revisión* ➔ *Validado*) al interactuar con la tarjeta.
-  * Vista Rápida: Texto emergente con visualización ampliada de la fotografía de respaldo y notas clínicas.
-  * Búsqueda Dinámica: Filtrado en tiempo real por título del expediente.
-  * Módulo de Ajustes: Ficha del funcionario y cierre de sesión seguro.
-
----
-
-Información Tecnológica
-
-* Lenguaje: Kotlin
-* Interfaz de Usuario: Jetpack Compose
-* Arquitectura: MVVM (Model-View-ViewModel)
-* Persistencia Local: Room Database (SQLite)
-* Carga de Imágenes: Coil Compose
-* Navegación: Navegacion con rutas seguras
-* Acceso a Hardware: Android Camera Intent + AndroidX FileProvider[cite: 20
+* **Usabilidad Clínica (Material Design 3):**
+  * Búsqueda dinámica en tiempo real por título, categoría o RUT del funcionario.
+  * Badges semánticos de estado, vista rápida de notas/observaciones e indicadores visuales de carga y error de red con opción de reintento.
 
 ---
 
-Estructura del Proyecto
+## 🛠️ Stack Tecnológico
+
+* **Lenguaje:** Kotlin
+* **Interfaz de Usuario:** Jetpack Compose (Material Design 3)
+* **Arquitectura:** MVVM (Model - View - ViewModel) con `StateFlow` y Corrutinas (`viewModelScope`)
+* **Persistencia Local:** Room Database (SQLite)
+* **Conectividad Remota:** Retrofit 2 + Gson Converter + MockAPI.io (CRUD REST)
+* **Carga de Imágenes:** Coil Compose
+* **Navegación:** Jetpack Navigation Compose con rutas tipadas
+* **Acceso a Hardware:** Android Camera Intent + AndroidX `FileProvider`
+* **Calidad y Testing:** JUnit 4 + Mockito (`mockito-kotlin` + `kotlinx-coroutines-test`)
+
+---
+
+## 📂 Estructura del Proyecto
 
 ```text
 cl.duoc.cmqsalud/
 │
 ├── data/
 │   ├── local/
-│   │   ├── AppDatabase.kt          # Configuración de base de datos
-│   │   └── DocumentoDao.kt         # Métodos de acceso a datos (CRUD)
+│   │   ├── AppDatabase.kt              # Configuración de base de datos Room
+│   │   └── DocumentoDao.kt             # Consultas SQLite y operaciones CRUD locales
+│   ├── remote/
+│   │   ├── CmqApiService.kt            # Interfaz Retrofit (@GET, @POST, @PUT, @DELETE)
+│   │   ├── DocumentoDto.kt             # Modelo de transferencia JSON (MockAPI.io)
+│   │   └── RetrofitClient.kt           # Instancia singleton de Retrofit y Gson
 │   └── repositorio/
-│       └── DocumentoRepository.kt  # Capa intermedia de repositorio
+│       └── DocumentoRepository.kt      # Única fuente de verdad, mapeo DTO ↔ Entidad y tolerancia offline
 │
 ├── model/
-│   └── DocumentoFuncionario.kt     # Entidad (Categoría y Estado)
+│   ├── CategoriaDocumento.kt           # Categorías clínicas y administrativas
+│   ├── DocumentoFuncionario.kt         # Entidad principal Room y modelo de dominio
+│   ├── EstadoDocumento.kt              # Estados del flujo de validación
+│   └── PerfilUsuario.kt                # Definición de roles y permisos
 │
 ├── navegacion/
-│   └── AppNavigation.kt            # NavHost y rutas serializables
+│   └── AppNavigation.kt                # NavHost y gestión de rutas
 │
 ├── ui/
 │   ├── componentes/
-│   │   └── AppComponents.kt        # Colores y TarjetaExpediente
+│   │   └── AppComponents.kt            # Paleta clínica Material 3 y TarjetaExpediente
 │   ├── home/
-│   │   └── HomeScreen.kt           # Bandeja, búsqueda, filtros y ajustes
+│   │   └── HomeScreen.kt               # Bandeja por rol, sincronización, filtros y diálogos
 │   ├── login/
-│   │   └── LoginScreen.kt          # Acceso, selector CS y validación RUT
+│   │   └── LoginScreen.kt              # Acceso institucional, selector de centro y validación RUT
 │   └── registro/
-│       └── RegistroScreen.kt       # Formulario, cámara, galería y FileProvider
+│       └── RegistroScreen.kt           # Formulario de ingreso, cámara, galería y FileProvider
 │
 └── viewmodel/
-    └── DocumentoViewModel.kt       # Gestión del estado de UI y lógica de negocio
+    └── DocumentoViewModel.kt           # Gestión reactiva de estado UI y corrutinas
